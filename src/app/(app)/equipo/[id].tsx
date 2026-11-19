@@ -360,11 +360,11 @@ export default function DetalleEquipoScreen() {
               />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              Sin atletas en la plantilla
+              Arma el cuadro de juego
             </Text>
             <Text style={[styles.emptyDescription, { color: theme.textSecondary }]}>
-              Agrega a los jugadores de este equipo para asignarles su posición táctica
-              y llevar el seguimiento de sus evaluaciones y rendimiento.
+              Registra a los colocadores, rematadores, centrales y líberos para
+              llevar el seguimiento de saltos, fatiga y condición física.
             </Text>
             <Pressable
               onPress={abrirModalCrear}
@@ -377,7 +377,7 @@ export default function DetalleEquipoScreen() {
               ]}
             >
               <Text style={[styles.emptyActionText, { color: theme.primaryText }]}>
-                Añadir primer jugador
+                Añadir atleta a la plantilla
               </Text>
             </Pressable>
           </View>

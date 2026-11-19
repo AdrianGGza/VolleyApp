@@ -329,9 +329,8 @@ export default function CalendarioScreen() {
                 <Text
                   style={[
                     styles.diaNumero,
-                    tieneSesion && { color: "#FFFFFF" },
-                    esSeleccionado && { color: "#FFFFFF", fontWeight: "800" },
-                    esHoy && { fontWeight: "700" },
+                    esSeleccionado && { color: theme.primaryText, fontWeight: "800" },
+                    esHoy && !esSeleccionado && { color: theme.primary, fontWeight: "700" },
                   ]}
                 >
                   {dia}
@@ -382,9 +381,19 @@ export default function CalendarioScreen() {
                 Sesiones del día
               </Text>
               {sesionesDelDia.length === 0 ? (
-                <Text style={[styles.textoVacio, { color: theme.textSecondary }]}>
-                  No hay sesiones programadas para este día.
-                </Text>
+                <View style={styles.emptyContainer}>
+                  <Text style={[styles.textoVacio, { color: theme.textSecondary }]}>
+                    Sin sesiones programadas para este día.
+                  </Text>
+                  <Pressable
+                    onPress={abrirModalCrear}
+                    style={styles.botonAgendarRapido}
+                  >
+                    <Text style={styles.botonAgendarRapidoTexto}>
+                      + Agendar entrenamiento
+                    </Text>
+                  </Pressable>
+                </View>
               ) : (
                 sesionesDelDia.map((sesion) => (
                   <View
@@ -743,7 +752,7 @@ const createStyles = (theme: typeof Colors.light | typeof Colors.dark) =>
   diaNumero: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#FFFFFF",
+    color: theme.text,
   },
   puntoSesion: {
     position: "absolute",
@@ -786,6 +795,24 @@ const createStyles = (theme: typeof Colors.light | typeof Colors.dark) =>
   textoVacio: {
     fontSize: 14,
     fontStyle: "italic",
+  },
+  emptyContainer: {
+    paddingVertical: 12,
+    alignItems: "center",
+    gap: 8,
+  },
+  botonAgendarRapido: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: theme.backgroundElement,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  botonAgendarRapidoTexto: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: theme.primary,
   },
   sesionCard: {
     flexDirection: "row",

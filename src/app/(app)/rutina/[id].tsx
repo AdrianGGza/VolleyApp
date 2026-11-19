@@ -601,20 +601,35 @@ export default function DetalleRutinaScreen() {
                 >
                   <SymbolView
                     name={{
-                      ios: "dumbbell",
-                      android: "fitness_center",
-                      web: "fitness_center",
+                      ios: "figure.volleyball",
+                      android: "sports_volleyball",
+                      web: "sports_volleyball",
                     }}
                     size={38}
                     tintColor={theme.accent}
                   />
                 </View>
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                  Sin ejercicios asignados
+                  Sin ejercicios en la rutina
                 </Text>
                 <Text style={[styles.emptyDescription, { color: theme.textSecondary }]}>
-                  Agrega ejercicios a esta rutina para diseñar tu entrenamiento.
+                  Configura series y repeticiones de ejercicios técnicos o de
+                  acondicionamiento físico para esta sesión.
                 </Text>
+                <Pressable
+                  onPress={abrirModalAgregarEjercicio}
+                  style={({ pressed }) => [
+                    styles.emptyActionButton,
+                    {
+                      backgroundColor: theme.primary,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.emptyActionText, { color: theme.primaryText }]}>
+                    Agregar primer ejercicio
+                  </Text>
+                </Pressable>
               </View>
             ) : (
               <View style={styles.ejerciciosList}>
@@ -1180,11 +1195,11 @@ export default function DetalleRutinaScreen() {
 
             {/* Botón crear ejercicio personalizado (Opción A) */}
             <View style={styles.dividerConTexto}>
-              <View style={styles.dividerLinea} />
+              <View style={[styles.dividerLinea, { backgroundColor: theme.border }]} />
               <Text style={[styles.dividerTexto, { color: theme.textSecondary }]}>
                 O crear uno nuevo
               </Text>
-              <View style={styles.dividerLinea} />
+              <View style={[styles.dividerLinea, { backgroundColor: theme.border }]} />
             </View>
 
             <Pressable
@@ -1199,6 +1214,7 @@ export default function DetalleRutinaScreen() {
                 styles.botonCrearEjercicio,
                 {
                   backgroundColor: theme.backgroundElement,
+                  borderColor: theme.accent,
                 },
               ]}
               accessibilityRole="button"
@@ -1711,6 +1727,17 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.five,
     paddingHorizontal: Spacing.two,
+  },
+  emptyActionButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 14,
+    width: "100%",
+    alignItems: "center",
+  },
+  emptyActionText: {
+    fontSize: 16,
+    fontWeight: "700",
   },
   ejerciciosList: {
     gap: Spacing.three,

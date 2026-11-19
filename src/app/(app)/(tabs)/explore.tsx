@@ -68,11 +68,11 @@ export default function TabTwoScreen() {
             accessibilityRole="button"
             accessibilityLabel="Cerrar sesión">
             <SymbolView
-              tintColor="#FF3B30"
+              tintColor={theme.error}
               name={{ ios: 'rectangle.portrait.and.arrow.right', android: 'exit_to_app', web: 'arrow_forward' }}
               size={15}
             />
-            <ThemedText style={styles.logoutText}>Cerrar sesión</ThemedText>
+            <ThemedText style={[styles.logoutText, { color: theme.error }]}>Cerrar sesión</ThemedText>
           </Pressable>
         </ThemedView>
 

@@ -229,22 +229,22 @@ export default function RutinasScreen() {
             >
               <SymbolView
                 name={{
-                  ios: "dumbbell",
-                  android: "fitness_center",
-                  web: "fitness_center",
+                  ios: "sportscourt",
+                  android: "sports_volleyball",
+                  web: "sports_volleyball",
                 }}
                 size={36}
                 tintColor={theme.primary}
               />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              Aún no tienes rutinas
+              Diseña tus planes de entrenamiento
             </Text>
             <Text
               style={[styles.emptyDescription, { color: theme.textSecondary }]}
             >
-              Crea tu primera rutina de entrenamiento y asigna ejercicios para
-              planificar tus sesiones.
+              Crea rutinas tácticas y de acondicionamiento con ejercicios
+              específicos para saques, remates, bloqueos y fuerza en cancha.
             </Text>
             <Pressable
               onPress={() => setModalVisible(true)}

@@ -129,7 +129,7 @@ export default function EjercicioDetalleScreen() {
               <Text style={[styles.title, { color: theme.text }]}>
                 {ejercicio.name}
               </Text>
-              <View style={styles.metaRow}>
+              <View style={[styles.metaRow, { borderTopColor: theme.border }]}>
                 <View style={styles.metaItem}>
                   <Text style={[styles.metaLabel, { color: theme.textSecondary }]}>
                     CATEGORÍA
@@ -188,7 +188,14 @@ export default function EjercicioDetalleScreen() {
                       {ejercicio.primaryMuscles.map((m, i) => (
                         <Text
                           key={i}
-                          style={[styles.muscleChip, { color: theme.text }]}
+                          style={[
+                            styles.muscleChip,
+                            {
+                              color: theme.text,
+                              backgroundColor: theme.backgroundElement,
+                              borderColor: theme.border,
+                            },
+                          ]}
                         >
                           {m}
                         </Text>
@@ -205,7 +212,14 @@ export default function EjercicioDetalleScreen() {
                       {ejercicio.secondaryMuscles.map((m, i) => (
                         <Text
                           key={i}
-                          style={[styles.muscleChip, { color: theme.text }]}
+                          style={[
+                            styles.muscleChip,
+                            {
+                              color: theme.text,
+                              backgroundColor: theme.backgroundElement,
+                              borderColor: theme.border,
+                            },
+                          ]}
                         >
                           {m}
                         </Text>
@@ -290,7 +304,13 @@ export default function EjercicioDetalleScreen() {
                     <Pressable
                       key={variacion}
                       onPress={() => navegarAVariacion(variacion)}
-                      style={styles.variationCard}
+                      style={[
+                        styles.variationCard,
+                        {
+                          backgroundColor: theme.backgroundElement,
+                          borderColor: theme.border,
+                        },
+                      ]}
                     >
                       <Text style={[styles.variationName, { color: theme.text }]}>
                         {variacion}

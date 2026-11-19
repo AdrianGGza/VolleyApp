@@ -199,23 +199,22 @@ export default function HomeScreen() {
             >
               <SymbolView
                 name={{
-                  ios: "person.3.fill",
-                  android: "group",
-                  web: "group",
+                  ios: "sportscourt.fill",
+                  android: "sports_volleyball",
+                  web: "sports_volleyball",
                 }}
                 size={36}
                 tintColor={theme.primary}
               />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              Aún no tienes equipos
+              Tu temporada empieza con un equipo
             </Text>
             <Text
               style={[styles.emptyDescription, { color: theme.textSecondary }]}
             >
-              Comienza registrando tu primer equipo para organizar a tus
-              jugadores, asignarles posiciones y diseñar sus rutinas de
-              entrenamiento.
+              Registra tu primer equipo para organizar la plantilla de jugadores,
+              definir sus posiciones y planificar los entrenamientos en cancha.
             </Text>
             <Pressable
               onPress={() => setModalVisible(true)}
