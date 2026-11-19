@@ -6,7 +6,7 @@ Si este archivo contradice el código o la base, la verdad es el código y la ba
 
 ## Estado
 
-Ultima revision: 2026/11/17
+Ultima revision: 2026/11/19
 Fecha limite de entrega: 2026/11/23
 
 - Tablas de la base de datos (Terminado)
@@ -21,6 +21,9 @@ Fecha limite de entrega: 2026/11/23
 - `ejercicios` como catálogo híbrido: Los entrenadores pueden elegir entre una lista de ejercicios pero también pueden crear ejercicios personalizados.
 - Rutas protegidas y Splash: `_layout.tsx` raíz unificado. Mientras `sesion === undefined` solo se muestra el splash nativo. Si `getSession()` inicial falla por red o almacenamiento, se degrada a `null` (login) por simplicidad para no congelar el splash ni requerir vistas intermedias.
 - Tabs nativas: Migrado a la API estable `expo-router/native-tabs`.
+- Pestañas e Iconos del Sistema: Pestañas configuradas con soporte nativo de SF Symbols en iOS (`person.3`, `magnifyingglass`, `dumbbell`) y Material icons en Android (`group`, `search`, `fitness_center`) mediante `NativeTabs.Trigger.Icon`, reemplazando los emojis en los textos de las pestañas.
+- Estados Vacíos de Voleibol con CTA: Estados vacíos rediseñados con contexto deportivo y llamadas a la acción directas para crear equipos, rutinas, jugadores, ejercicios y agendar sesiones.
+- Coherencia de Tema: Colores hardcodeados en pantallas clave migrados a `theme.*` para total fidelidad y contraste en modo claro y oscuro.
 - Paleta «Court & Ball»: Amber Volt (#FFB800), Court Blue (#1D63FF), fondos oscuros #0D111A / claros #F8F9FC. Skill de diseño: `design-taste-frontend`.
 
 ## Pendientes y orden
