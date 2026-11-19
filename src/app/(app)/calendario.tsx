@@ -5,6 +5,7 @@ import { obtenerEquipos, type Equipo } from "@/services/equipos.services";
 import { obtenerRutinas, type Rutina } from "@/services/rutinas.services";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { SkeletonLoader } from "@/components/skeleton-loader";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -279,10 +280,9 @@ export default function CalendarioScreen() {
         {/* Estado de carga */}
         {cargando ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-              Cargando sesiones…
-            </Text>
+            <SkeletonLoader variant="card" width="100%" height={80} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={80} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={80} lines={1} />
           </View>
         ) : null}
 

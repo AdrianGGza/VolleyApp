@@ -11,6 +11,7 @@ import {
 import { obtenerPosiciones, type Posicion } from "@/services/posiciones.services";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { SkeletonLoader } from "@/components/skeleton-loader";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -327,10 +328,9 @@ export default function DetalleEquipoScreen() {
         {/* Estado de carga */}
         {cargando ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-              Cargando atletas…
-            </Text>
+            <SkeletonLoader variant="card" width="100%" height={120} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={120} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={120} lines={1} />
           </View>
         ) : jugadores.length === 0 ? (
           /* Estado Vacío de Plantilla */
@@ -412,7 +412,7 @@ export default function DetalleEquipoScreen() {
                           styles.positionBadge,
                           {
                             backgroundColor: jugador.posiciones
-                              ? "rgba(29, 99, 255, 0.12)"
+                              ? theme.backgroundElement
                               : theme.backgroundElement,
                           },
                         ]}
@@ -569,7 +569,11 @@ export default function DetalleEquipoScreen() {
               <View
                 style={[
                   styles.modalErrorContainer,
-                  { backgroundColor: "rgba(255, 59, 48, 0.1)" },
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: theme.error,
+                    borderWidth: 1,
+                  },
                 ]}
               >
                 <Text style={[styles.modalErrorText, { color: theme.error }]}>

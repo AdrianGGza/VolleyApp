@@ -25,10 +25,10 @@ import {
 } from "@/services/bienestar.services";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { SkeletonLoader } from "@/components/skeleton-loader";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -73,6 +73,7 @@ export default function CapturaSesionScreen() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   // Estado de formularios por jugador: id_jugador -> RegistroEstado
   const [formularios, setFormularios] = useState<
@@ -235,9 +236,7 @@ export default function CapturaSesionScreen() {
     }
 
     if (erroresValidacion.length > 0) {
-      Alert.alert("Error de validación", erroresValidacion.join("\n"), [
-        { text: "OK" },
-      ]);
+      setError(erroresValidacion.join("\n"));
       return;
     }
 
@@ -392,16 +391,8 @@ export default function CapturaSesionScreen() {
         return;
       }
 
-      Alert.alert(
-        "Éxito",
-        "Datos de la sesión guardados correctamente.",
-        [
-          {
-            text: "OK",
-            onPress: () => router.replace(`/calendario`),
-          },
-        ],
-      );
+      setSuccess("Datos de la sesión guardados correctamente.");
+      router.replace(`/calendario`);
     } catch (err) {
       setError("No se pudieron guardar los datos. Intenta nuevamente.");
     } finally {
@@ -416,16 +407,15 @@ export default function CapturaSesionScreen() {
         edges={["top", "left", "right"]}
       >
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-            Cargando datos de la sesión…
-          </Text>
+          <SkeletonLoader variant="card" width="100%" height={200} lines={1} />
+          <SkeletonLoader variant="card" width="100%" height={200} lines={1} />
+          <SkeletonLoader variant="card" width="100%" height={200} lines={1} />
         </View>
       </SafeAreaView>
     );
   }
 
-  if (!sesion || error) {
+  if (!sesion) {
     return (
       <SafeAreaView
         style={[styles.safeArea, { backgroundColor: theme.background }]}
@@ -433,7 +423,7 @@ export default function CapturaSesionScreen() {
       >
         <View style={styles.errorContainer}>
           <Text style={[styles.errorTitle, { color: theme.error }]}>
-            {error || "Sesión no encontrada"}
+            Sesión no encontrada
           </Text>
           <Pressable
             onPress={() => router.back()}
@@ -497,6 +487,15 @@ export default function CapturaSesionScreen() {
           <View style={styles.errorBanner}>
             <Text style={[styles.errorText, { color: theme.error }]}>
               {error}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Estado de éxito */}
+        {success ? (
+          <View style={styles.successBanner}>
+            <Text style={[styles.successText, { color: theme.success }]}>
+              {success}
             </Text>
           </View>
         ) : null}
@@ -803,7 +802,7 @@ export default function CapturaSesionScreen() {
           style={[
             styles.botonGuardar,
             {
-              backgroundColor: guardando ? "#9CA3AF" : theme.primary,
+              backgroundColor: guardando ? theme.backgroundElement : theme.primary,
             },
           ]}
         >
@@ -897,7 +896,9 @@ const createStyles = (theme: typeof Colors.light | typeof Colors.dark) =>
     borderRadius: 12,
   },
   errorBanner: {
-    backgroundColor: "rgba(255, 59, 48, 0.1)",
+    backgroundColor: theme.backgroundElement,
+    borderWidth: 1,
+    borderColor: theme.error,
     borderRadius: 10,
     padding: 10,
     marginBottom: Spacing.three,
@@ -907,16 +908,29 @@ const createStyles = (theme: typeof Colors.light | typeof Colors.dark) =>
     fontWeight: "500",
     textAlign: "center",
   },
+  successBanner: {
+    backgroundColor: theme.backgroundElement,
+    borderWidth: 1,
+    borderColor: theme.success,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: Spacing.three,
+  },
+  successText: {
+    fontSize: 13,
+    fontWeight: "500",
+    textAlign: "center",
+  },
   notaBienestar: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
-    backgroundColor: "rgba(224, 158, 0, 0.1)",
+    backgroundColor: theme.backgroundElement,
     borderRadius: 10,
     padding: 12,
     marginBottom: Spacing.three,
     borderWidth: 1,
-    borderColor: "rgba(224, 158, 0, 0.3)",
+    borderColor: theme.primary,
   },
   iconoNota: {
     marginTop: 2,

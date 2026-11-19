@@ -8,6 +8,7 @@ import {
 } from "@/services/equipos.services";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { SkeletonLoader } from "@/components/skeleton-loader";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -175,10 +176,9 @@ export default function HomeScreen() {
         {/* Estado de carga */}
         {cargando ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-              Cargando tus equipos…
-            </Text>
+            <SkeletonLoader variant="card" width="100%" height={150} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={150} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={150} lines={1} />
           </View>
         ) : equipos.length === 0 ? (
           /* Estado Vacío (Empty State con personalidad y dirección estética) */

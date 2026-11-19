@@ -20,6 +20,7 @@ import {
 } from "@/services/ejercicios.services";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { SkeletonLoader } from "@/components/skeleton-loader";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -452,10 +453,9 @@ export default function DetalleRutinaScreen() {
         {/* Estado de carga */}
         {cargando ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-              Cargando rutina…
-            </Text>
+            <SkeletonLoader variant="card" width="100%" height={140} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={140} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={140} lines={1} />
           </View>
         ) : (
           <>

@@ -4,6 +4,7 @@ import { obtenerEjercicioApi, type ExerciseApiError } from "@/services/exercisea
 import type { ExerciseApiExercise } from "@/types/exerciseapi.types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { SkeletonLoader } from "@/components/skeleton-loader";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -99,10 +100,9 @@ export default function EjercicioDetalleScreen() {
         {/* Estado de carga */}
         {cargando && !ejercicio && !error ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-              Cargando ejercicio…
-            </Text>
+            <SkeletonLoader variant="card" width="100%" height={200} lines={1} />
+            <SkeletonLoader variant="card" width="100%" height={80} lines={1} />
+            <SkeletonLoader variant="text" width="60%" height={16} lines={4} />
           </View>
         ) : null}
 
