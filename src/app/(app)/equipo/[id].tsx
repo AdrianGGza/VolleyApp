@@ -1,12 +1,19 @@
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { obtenerEquipoPorId, type Equipo } from "@/services/equipos.services";
+import {
+  actualizarEquipo,
+  obtenerEquipoPorId,
+  type Equipo,
+} from "@/services/equipos.services";
 import {
   actualizarJugador,
   crearJugador,
   eliminarJugador,
   obtenerJugadoresPorEquipo,
+  obtenerTodosLosJugadoresDelEntrenador,
+  reasignarJugador,
   type JugadorConPosicion,
+  type JugadorConEquipoYPosicion,
 } from "@/services/jugadores.services";
 import { obtenerPosiciones, type Posicion } from "@/services/posiciones.services";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -41,8 +48,21 @@ export default function DetalleEquipoScreen() {
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
 
+  // Estados del modal de edición del equipo
+  const [modalEditarEquipoVisible, setModalEditarEquipoVisible] = useState(false);
+  const [nombreEquipoEdit, setNombreEquipoEdit] = useState("");
+  const [categoriaEquipoEdit, setCategoriaEquipoEdit] = useState("");
+  const [guardandoEquipo, setGuardandoEquipo] = useState(false);
+  const [errorModalEquipo, setErrorModalEquipo] = useState<string | null>(null);
+
   // Estados del modal de jugador (alta / edición)
   const [modalVisible, setModalVisible] = useState(false);
+  const [pestanaJugador, setPestanaJugador] = useState<"existente" | "nuevo">("existente");
+  const [jugadoresOtrosEquipos, setJugadoresOtrosEquipos] = useState<JugadorConEquipoYPosicion[]>([]);
+  const [cargandoOtrosJugadores, setCargandoOtrosJugadores] = useState(false);
+  const [busquedaAtleta, setBusquedaAtleta] = useState("");
+  const [asignandoJugadorId, setAsignandoJugadorId] = useState<number | null>(null);
+
   const [jugadorEnEdicion, setJugadorEnEdicion] = useState<JugadorConPosicion | null>(null);
   const [nombreJugador, setNombreJugador] = useState("");
   const [posicionSeleccionada, setPosicionSeleccionada] = useState<number | null>(null);
@@ -85,8 +105,44 @@ export default function DetalleEquipoScreen() {
     cargarDatos();
   };
 
-  const abrirModalCrear = () => {
+  const abrirModalEditarEquipo = () => {
+    if (!equipo) return;
+    setNombreEquipoEdit(equipo.nombre_equipo ?? "");
+    setCategoriaEquipoEdit(equipo.categoria_equipo ?? "");
+    setErrorModalEquipo(null);
+    setModalEditarEquipoVisible(true);
+  };
+
+  const handleGuardarEdicionEquipo = async () => {
+    if (!equipo) return;
+    const nombreLimpio = nombreEquipoEdit.trim();
+    const categoriaLimpia = categoriaEquipoEdit.trim();
+
+    if (!nombreLimpio) {
+      setErrorModalEquipo("El nombre del equipo es obligatorio.");
+      return;
+    }
+
+    setGuardandoEquipo(true);
+    setErrorModalEquipo(null);
+    try {
+      const actualizado = await actualizarEquipo(idEquipo, {
+        nombre_equipo: nombreLimpio,
+        categoria_equipo: categoriaLimpia || null,
+      });
+      setEquipo(actualizado);
+      setModalEditarEquipoVisible(false);
+    } catch {
+      setErrorModalEquipo("No se pudo actualizar el equipo. Intenta nuevamente.");
+    } finally {
+      setGuardandoEquipo(false);
+    }
+  };
+
+  const abrirModalCrear = async () => {
     setJugadorEnEdicion(null);
+    setPestanaJugador("existente");
+    setBusquedaAtleta("");
     setNombreJugador("");
     setPosicionSeleccionada(null);
     setEdad("");
@@ -94,6 +150,36 @@ export default function DetalleEquipoScreen() {
     setPeso("");
     setErrorModal(null);
     setModalVisible(true);
+    setCargandoOtrosJugadores(true);
+    try {
+      const todos = await obtenerTodosLosJugadoresDelEntrenador();
+      setJugadoresOtrosEquipos(todos.filter((j) => j.id_equipo !== idEquipo));
+    } catch {
+      setJugadoresOtrosEquipos([]);
+    } finally {
+      setCargandoOtrosJugadores(false);
+    }
+  };
+
+  const handleAsignarJugadorExistente = async (atleta: JugadorConEquipoYPosicion) => {
+    setAsignandoJugadorId(atleta.id_jugador);
+    setErrorModal(null);
+    try {
+      const reasignado = await reasignarJugador(atleta.id_jugador, idEquipo);
+      const posicionObj = posiciones.find((p) => p.id_posicion === reasignado.id_posicion);
+      setJugadores((prev) => [
+        { ...reasignado, posiciones: posicionObj ?? null },
+        ...prev,
+      ]);
+      setJugadoresOtrosEquipos((prev) =>
+        prev.filter((j) => j.id_jugador !== atleta.id_jugador),
+      );
+      setModalVisible(false);
+    } catch {
+      setErrorModal(`No se pudo transferir a ${atleta.nombre_jugador} a este equipo.`);
+    } finally {
+      setAsignandoJugadorId(null);
+    }
   };
 
   const abrirModalEditar = (jugador: JugadorConPosicion) => {
@@ -209,6 +295,15 @@ export default function DetalleEquipoScreen() {
     );
   };
 
+  const busquedaLimpia = busquedaAtleta.trim().toLowerCase();
+  const otrosJugadoresFiltrados = jugadoresOtrosEquipos.filter((j) => {
+    if (!busquedaLimpia) return true;
+    const coincideNombre = j.nombre_jugador?.toLowerCase().includes(busquedaLimpia) ?? false;
+    const coincidePosicion = j.posiciones?.nombre_posicion?.toLowerCase().includes(busquedaLimpia) ?? false;
+    const coincideEquipo = j.equipos?.nombre_equipo?.toLowerCase().includes(busquedaLimpia) ?? false;
+    return coincideNombre || coincidePosicion || coincideEquipo;
+  });
+
   if (Number.isNaN(idEquipo)) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
@@ -278,9 +373,28 @@ export default function DetalleEquipoScreen() {
             <Text style={[styles.kicker, { color: theme.accent }]}>
               PLANTILLA OFICIAL
             </Text>
-            <Text style={[styles.title, { color: theme.text }]}>
-              {equipo?.nombre_equipo ?? "Cargando…"}
-            </Text>
+            <View style={styles.titleWithActionRow}>
+              <Text style={[styles.title, { color: theme.text }]}>
+                {equipo?.nombre_equipo ?? "Cargando…"}
+              </Text>
+              {equipo && (
+                <Pressable
+                  onPress={abrirModalEditarEquipo}
+                  style={({ pressed }) => [
+                    styles.editTeamHeaderButton,
+                    { opacity: pressed ? 0.6 : 1 },
+                  ]}
+                  hitSlop={8}
+                  accessibilityLabel="Editar nombre o categoría del equipo"
+                >
+                  <SymbolView
+                    name={{ ios: "pencil", android: "edit", web: "edit" }}
+                    size={16}
+                    tintColor={theme.textSecondary}
+                  />
+                </Pressable>
+              )}
+            </View>
             <View style={styles.headerTagsRow}>
               {equipo?.categoria_equipo ? (
                 <View
@@ -540,17 +654,25 @@ export default function DetalleEquipoScreen() {
             ]}
           >
             <View style={styles.modalHeader}>
-              <View>
+              <View style={{ flex: 1, marginRight: 8 }}>
                 <Text style={[styles.modalPretitle, { color: theme.primary }]}>
-                  {jugadorEnEdicion ? "ACTUALIZAR FICHA" : "NUEVO ATLETA"}
+                  {jugadorEnEdicion
+                    ? "ACTUALIZAR FICHA"
+                    : pestanaJugador === "existente"
+                    ? "SELECCIÓN DE PLANTILLA"
+                    : "NUEVO ATLETA"}
                 </Text>
                 <Text style={[styles.modalTitle, { color: theme.text }]}>
-                  {jugadorEnEdicion ? "Editar jugador" : "Registrar jugador"}
+                  {jugadorEnEdicion
+                    ? "Editar jugador"
+                    : pestanaJugador === "existente"
+                    ? "Asignar atleta existente"
+                    : "Registrar jugador"}
                 </Text>
               </View>
               <Pressable
                 onPress={() => setModalVisible(false)}
-                disabled={guardando}
+                disabled={guardando || asignandoJugadorId !== null}
                 hitSlop={8}
               >
                 <SymbolView
@@ -564,6 +686,61 @@ export default function DetalleEquipoScreen() {
                 />
               </Pressable>
             </View>
+
+            {/* Selector de pestaña cuando es alta (existente vs nuevo) */}
+            {!jugadorEnEdicion && (
+              <View style={[styles.tabSelectorRow, { backgroundColor: theme.backgroundElement }]}>
+                <Pressable
+                  onPress={() => setPestanaJugador("existente")}
+                  style={[
+                    styles.tabSelectorButton,
+                    pestanaJugador === "existente" && {
+                      backgroundColor: theme.primary,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.tabSelectorText,
+                      {
+                        color:
+                          pestanaJugador === "existente"
+                            ? theme.primaryText
+                            : theme.textSecondary,
+                        fontWeight: pestanaJugador === "existente" ? "700" : "500",
+                      },
+                    ]}
+                  >
+                    Atletas existentes ({jugadoresOtrosEquipos.length})
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setPestanaJugador("nuevo")}
+                  style={[
+                    styles.tabSelectorButton,
+                    pestanaJugador === "nuevo" && {
+                      backgroundColor: theme.primary,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.tabSelectorText,
+                      {
+                        color:
+                          pestanaJugador === "nuevo"
+                            ? theme.primaryText
+                            : theme.textSecondary,
+                        fontWeight: pestanaJugador === "nuevo" ? "700" : "500",
+                      },
+                    ]}
+                  >
+                    Registrar nuevo
+                  </Text>
+                </Pressable>
+              </View>
+            )}
 
             {errorModal ? (
               <View
@@ -582,140 +759,466 @@ export default function DetalleEquipoScreen() {
               </View>
             ) : null}
 
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {/* Campo: Nombre */}
-              <View style={styles.formGroup}>
-                <Text style={[styles.formLabel, { color: theme.text }]}>
-                  Nombre completo *
-                </Text>
-                <TextInput
+            {pestanaJugador === "existente" && !jugadorEnEdicion ? (
+              <View style={{ flexShrink: 1 }}>
+                {/* Buscador de atletas */}
+                <View
                   style={[
-                    styles.formInput,
+                    styles.searchBarContainer,
                     {
-                      color: theme.text,
                       backgroundColor: theme.backgroundElement,
                       borderColor: theme.border,
                     },
                   ]}
-                  placeholder="Ej. Mateo García"
-                  placeholderTextColor={theme.textSecondary}
-                  value={nombreJugador}
-                  onChangeText={setNombreJugador}
-                  editable={!guardando}
-                />
-              </View>
+                >
+                  <SymbolView
+                    name={{ ios: "magnifyingglass", android: "search", web: "search" }}
+                    size={16}
+                    tintColor={theme.textSecondary}
+                  />
+                  <TextInput
+                    style={[styles.searchBarInput, { color: theme.text }]}
+                    placeholder="Buscar atleta por nombre o equipo..."
+                    placeholderTextColor={theme.textSecondary}
+                    value={busquedaAtleta}
+                    onChangeText={setBusquedaAtleta}
+                  />
+                  {busquedaAtleta.length > 0 && (
+                    <Pressable onPress={() => setBusquedaAtleta("")} hitSlop={8}>
+                      <SymbolView
+                        name={{ ios: "xmark.circle.fill", android: "close", web: "close" }}
+                        size={16}
+                        tintColor={theme.textSecondary}
+                      />
+                    </Pressable>
+                  )}
+                </View>
 
-              {/* Selector interactivo de posición de voleibol */}
-              <View style={styles.formGroup}>
-                <Text style={[styles.formLabel, { color: theme.text }]}>
-                  Posición de voleibol
-                </Text>
-                <View style={styles.positionsSelector}>
-                  {posiciones.map((pos) => {
-                    const esSeleccionada = posicionSeleccionada === pos.id_posicion;
-                    return (
+                {cargandoOtrosJugadores ? (
+                  <View style={styles.loadingContainerMini}>
+                    <ActivityIndicator size="small" color={theme.primary} />
+                    <Text style={[styles.loadingTextMini, { color: theme.textSecondary }]}>
+                      Cargando atletas registrados…
+                    </Text>
+                  </View>
+                ) : otrosJugadoresFiltrados.length === 0 ? (
+                  <View style={styles.emptyExistentesContainer}>
+                    <Text style={[styles.emptyExistentesTitle, { color: theme.text }]}>
+                      {jugadoresOtrosEquipos.length === 0
+                        ? "No tienes atletas en otros equipos"
+                        : "No se encontraron atletas"}
+                    </Text>
+                    <Text style={[styles.emptyExistentesText, { color: theme.textSecondary }]}>
+                      {jugadoresOtrosEquipos.length === 0
+                        ? "Todos tus jugadores ya están en este equipo, o aún no has registrado jugadores en otros equipos."
+                        : "Intenta con otro término de búsqueda."}
+                    </Text>
+                    {jugadoresOtrosEquipos.length === 0 && (
                       <Pressable
-                        key={pos.id_posicion}
-                        onPress={() =>
-                          setPosicionSeleccionada((prev) =>
-                            prev === pos.id_posicion ? null : pos.id_posicion,
-                          )
-                        }
+                        onPress={() => setPestanaJugador("nuevo")}
                         style={[
-                          styles.positionChip,
-                          {
-                            backgroundColor: esSeleccionada
-                              ? theme.primary
-                              : theme.backgroundElement,
-                            borderColor: esSeleccionada ? theme.primary : theme.border,
-                          },
+                          styles.switchPestanaButton,
+                          { backgroundColor: theme.primary },
                         ]}
                       >
                         <Text
                           style={[
-                            styles.positionChipText,
+                            styles.switchPestanaButtonText,
+                            { color: theme.primaryText },
+                          ]}
+                        >
+                          Registrar nuevo atleta
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                ) : (
+                  <ScrollView
+                    style={styles.atletasExistentesScroll}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {otrosJugadoresFiltrados.map((atleta) => {
+                      const asignando = asignandoJugadorId === atleta.id_jugador;
+                      return (
+                        <View
+                          key={atleta.id_jugador}
+                          style={[
+                            styles.atletaExistenteItem,
                             {
-                              color: esSeleccionada ? theme.primaryText : theme.text,
-                              fontWeight: esSeleccionada ? "700" : "500",
+                              backgroundColor: theme.backgroundElement,
+                              borderColor: theme.border,
                             },
                           ]}
                         >
-                          {pos.nombre_posicion}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.atletaExistenteNombre, { color: theme.text }]}>
+                              {atleta.nombre_jugador}
+                            </Text>
+                            <View style={styles.atletaTagsRow}>
+                              {atleta.posiciones ? (
+                                <View
+                                  style={[
+                                    styles.posicionBadgeMini,
+                                    { backgroundColor: "rgba(29, 99, 255, 0.12)" },
+                                  ]}
+                                >
+                                  <Text style={[styles.posicionTextMini, { color: theme.accent }]}>
+                                    {atleta.posiciones.nombre_posicion}
+                                  </Text>
+                                </View>
+                              ) : null}
+                              {atleta.equipos ? (
+                                <Text
+                                  style={[
+                                    styles.equipoActualLabel,
+                                    { color: theme.textSecondary },
+                                  ]}
+                                >
+                                  En: {atleta.equipos.nombre_equipo}
+                                </Text>
+                              ) : null}
+                            </View>
+                          </View>
+
+                          <Pressable
+                            onPress={() => handleAsignarJugadorExistente(atleta)}
+                            disabled={asignando || asignandoJugadorId !== null}
+                            style={({ pressed }) => [
+                              styles.asignarBoton,
+                              {
+                                backgroundColor: theme.primary,
+                                opacity: pressed || asignando ? 0.7 : 1,
+                              },
+                            ]}
+                          >
+                            {asignando ? (
+                              <ActivityIndicator size="small" color={theme.primaryText} />
+                            ) : (
+                              <>
+                                <SymbolView
+                                  name={{
+                                    ios: "arrow.right.circle.fill",
+                                    android: "arrow_forward",
+                                    web: "arrow_forward",
+                                  }}
+                                  size={16}
+                                  tintColor={theme.primaryText}
+                                />
+                                <Text
+                                  style={[
+                                    styles.asignarBotonTexto,
+                                    { color: theme.primaryText },
+                                  ]}
+                                >
+                                  Asignar
+                                </Text>
+                              </>
+                            )}
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+
+                <View style={styles.modalActions}>
+                  <Pressable
+                    onPress={() => setModalVisible(false)}
+                    style={[styles.cancelButton, { borderColor: theme.border }]}
+                  >
+                    <Text style={[styles.cancelButtonText, { color: theme.text }]}>
+                      Cerrar
+                    </Text>
+                  </Pressable>
                 </View>
               </View>
+            ) : (
+              // Formulario de alta / edición
+              <>
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  {/* Campo: Nombre */}
+                  <View style={styles.formGroup}>
+                    <Text style={[styles.formLabel, { color: theme.text }]}>
+                      Nombre completo *
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.formInput,
+                        {
+                          color: theme.text,
+                          backgroundColor: theme.backgroundElement,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                      placeholder="Ej. Mateo García"
+                      placeholderTextColor={theme.textSecondary}
+                      value={nombreJugador}
+                      onChangeText={setNombreJugador}
+                      editable={!guardando}
+                    />
+                  </View>
 
-              {/* Fila de medidas físicas */}
-              <View style={styles.metricsFormRow}>
-                <View style={[styles.formGroup, { flex: 1 }]}>
-                  <Text style={[styles.formLabel, { color: theme.text }]}>Edad</Text>
-                  <TextInput
+                  {/* Selector interactivo de posición de voleibol */}
+                  <View style={styles.formGroup}>
+                    <Text style={[styles.formLabel, { color: theme.text }]}>
+                      Posición de voleibol
+                    </Text>
+                    <View style={styles.positionsSelector}>
+                      {posiciones.map((pos) => {
+                        const esSeleccionada = posicionSeleccionada === pos.id_posicion;
+                        return (
+                          <Pressable
+                            key={pos.id_posicion}
+                            onPress={() =>
+                              setPosicionSeleccionada((prev) =>
+                                prev === pos.id_posicion ? null : pos.id_posicion,
+                              )
+                            }
+                            style={[
+                              styles.positionChip,
+                              {
+                                backgroundColor: esSeleccionada
+                                  ? theme.primary
+                                  : theme.backgroundElement,
+                                borderColor: esSeleccionada ? theme.primary : theme.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.positionChipText,
+                                {
+                                  color: esSeleccionada ? theme.primaryText : theme.text,
+                                  fontWeight: esSeleccionada ? "700" : "500",
+                                },
+                              ]}
+                            >
+                              {pos.nombre_posicion}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {/* Fila de medidas físicas */}
+                  <View style={styles.metricsFormRow}>
+                    <View style={[styles.formGroup, { flex: 1 }]}>
+                      <Text style={[styles.formLabel, { color: theme.text }]}>Edad</Text>
+                      <TextInput
+                        style={[
+                          styles.formInput,
+                          {
+                            color: theme.text,
+                            backgroundColor: theme.backgroundElement,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                        placeholder="Años"
+                        placeholderTextColor={theme.textSecondary}
+                        value={edad}
+                        onChangeText={setEdad}
+                        keyboardType="numeric"
+                        editable={!guardando}
+                      />
+                    </View>
+
+                    <View style={[styles.formGroup, { flex: 1 }]}>
+                      <Text style={[styles.formLabel, { color: theme.text }]}>Estatura</Text>
+                      <TextInput
+                        style={[
+                          styles.formInput,
+                          {
+                            color: theme.text,
+                            backgroundColor: theme.backgroundElement,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                        placeholder="cm"
+                        placeholderTextColor={theme.textSecondary}
+                        value={estatura}
+                        onChangeText={setEstatura}
+                        keyboardType="numeric"
+                        editable={!guardando}
+                      />
+                    </View>
+
+                    <View style={[styles.formGroup, { flex: 1 }]}>
+                      <Text style={[styles.formLabel, { color: theme.text }]}>Peso</Text>
+                      <TextInput
+                        style={[
+                          styles.formInput,
+                          {
+                            color: theme.text,
+                            backgroundColor: theme.backgroundElement,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                        placeholder="kg"
+                        placeholderTextColor={theme.textSecondary}
+                        value={peso}
+                        onChangeText={setPeso}
+                        keyboardType="numeric"
+                        editable={!guardando}
+                      />
+                    </View>
+                  </View>
+                </ScrollView>
+
+                <View style={styles.modalActions}>
+                  <Pressable
+                    onPress={() => setModalVisible(false)}
+                    disabled={guardando}
+                    style={[styles.cancelButton, { borderColor: theme.border }]}
+                  >
+                    <Text style={[styles.cancelButtonText, { color: theme.text }]}>
+                      Cancelar
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={handleGuardarJugador}
+                    disabled={guardando}
                     style={[
-                      styles.formInput,
+                      styles.confirmButton,
                       {
-                        color: theme.text,
-                        backgroundColor: theme.backgroundElement,
-                        borderColor: theme.border,
+                        backgroundColor: theme.primary,
+                        opacity: guardando ? 0.6 : 1,
                       },
                     ]}
-                    placeholder="Años"
-                    placeholderTextColor={theme.textSecondary}
-                    value={edad}
-                    onChangeText={setEdad}
-                    keyboardType="numeric"
-                    editable={!guardando}
-                  />
+                  >
+                    {guardando ? (
+                      <ActivityIndicator size="small" color={theme.primaryText} />
+                    ) : (
+                      <Text style={[styles.confirmButtonText, { color: theme.primaryText }]}>
+                        {jugadorEnEdicion ? "Actualizar ficha" : "Guardar atleta"}
+                      </Text>
+                    )}
+                  </Pressable>
                 </View>
+              </>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
-                <View style={[styles.formGroup, { flex: 1 }]}>
-                  <Text style={[styles.formLabel, { color: theme.text }]}>Estatura</Text>
-                  <TextInput
-                    style={[
-                      styles.formInput,
-                      {
-                        color: theme.text,
-                        backgroundColor: theme.backgroundElement,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                    placeholder="cm"
-                    placeholderTextColor={theme.textSecondary}
-                    value={estatura}
-                    onChangeText={setEstatura}
-                    keyboardType="numeric"
-                    editable={!guardando}
-                  />
-                </View>
-
-                <View style={[styles.formGroup, { flex: 1 }]}>
-                  <Text style={[styles.formLabel, { color: theme.text }]}>Peso</Text>
-                  <TextInput
-                    style={[
-                      styles.formInput,
-                      {
-                        color: theme.text,
-                        backgroundColor: theme.backgroundElement,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                    placeholder="kg"
-                    placeholderTextColor={theme.textSecondary}
-                    value={peso}
-                    onChangeText={setPeso}
-                    keyboardType="numeric"
-                    editable={!guardando}
-                  />
-                </View>
+      {/* Modal de Edición de Equipo */}
+      <Modal
+        visible={modalEditarEquipoVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!guardandoEquipo) setModalEditarEquipoVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <Pressable
+            style={styles.modalDismissArea}
+            onPress={() => {
+              if (!guardandoEquipo) setModalEditarEquipoVisible(false);
+            }}
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={[styles.modalPretitle, { color: theme.accent }]}>
+                  CONFIGURACIÓN
+                </Text>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>
+                  Editar equipo
+                </Text>
               </View>
-            </ScrollView>
+              <Pressable
+                onPress={() => setModalEditarEquipoVisible(false)}
+                disabled={guardandoEquipo}
+                hitSlop={8}
+              >
+                <SymbolView
+                  name={{
+                    ios: "xmark.circle.fill",
+                    android: "close",
+                    web: "close",
+                  }}
+                  size={24}
+                  tintColor={theme.textSecondary}
+                />
+              </Pressable>
+            </View>
+
+            {errorModalEquipo ? (
+              <View
+                style={[
+                  styles.modalErrorContainer,
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: theme.error,
+                    borderWidth: 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.modalErrorText, { color: theme.error }]}>
+                  {errorModalEquipo}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={styles.formGroup}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>
+                Nombre del equipo *
+              </Text>
+              <TextInput
+                style={[
+                  styles.formInput,
+                  {
+                    color: theme.text,
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: theme.border,
+                  },
+                ]}
+                placeholder="Nombre del equipo"
+                placeholderTextColor={theme.textSecondary}
+                value={nombreEquipoEdit}
+                onChangeText={setNombreEquipoEdit}
+                editable={!guardandoEquipo}
+              />
+            </View>
+
+            <View style={styles.formGroup}>
+              <Text style={[styles.formLabel, { color: theme.text }]}>
+                Categoría (opcional)
+              </Text>
+              <TextInput
+                style={[
+                  styles.formInput,
+                  {
+                    color: theme.text,
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: theme.border,
+                  },
+                ]}
+                placeholder="Ej. Juvenil Mayor, Libre Varonil"
+                placeholderTextColor={theme.textSecondary}
+                value={categoriaEquipoEdit}
+                onChangeText={setCategoriaEquipoEdit}
+                editable={!guardandoEquipo}
+              />
+            </View>
 
             <View style={styles.modalActions}>
               <Pressable
-                onPress={() => setModalVisible(false)}
-                disabled={guardando}
+                onPress={() => setModalEditarEquipoVisible(false)}
+                disabled={guardandoEquipo}
                 style={[styles.cancelButton, { borderColor: theme.border }]}
               >
                 <Text style={[styles.cancelButtonText, { color: theme.text }]}>
@@ -724,21 +1227,21 @@ export default function DetalleEquipoScreen() {
               </Pressable>
 
               <Pressable
-                onPress={handleGuardarJugador}
-                disabled={guardando}
+                onPress={handleGuardarEdicionEquipo}
+                disabled={guardandoEquipo}
                 style={[
                   styles.confirmButton,
                   {
                     backgroundColor: theme.primary,
-                    opacity: guardando ? 0.6 : 1,
+                    opacity: guardandoEquipo ? 0.6 : 1,
                   },
                 ]}
               >
-                {guardando ? (
+                {guardandoEquipo ? (
                   <ActivityIndicator size="small" color={theme.primaryText} />
                 ) : (
                   <Text style={[styles.confirmButtonText, { color: theme.primaryText }]}>
-                    {jugadorEnEdicion ? "Actualizar ficha" : "Guardar atleta"}
+                    Guardar cambios
                   </Text>
                 )}
               </Pressable>
@@ -797,6 +1300,14 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "800",
     letterSpacing: -0.4,
+  },
+  titleWithActionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  editTeamHeaderButton: {
+    padding: 6,
   },
   headerTagsRow: {
     flexDirection: "row",
@@ -1083,6 +1594,122 @@ const styles = StyleSheet.create({
   },
   confirmButtonText: {
     fontSize: 15,
+    fontWeight: "700",
+  },
+  tabSelectorRow: {
+    flexDirection: "row",
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: Spacing.four,
+  },
+  tabSelectorButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabSelectorText: {
+    fontSize: 13,
+  },
+  searchBarContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    marginBottom: Spacing.three,
+  },
+  searchBarInput: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  loadingContainerMini: {
+    paddingVertical: Spacing.four,
+    alignItems: "center",
+    gap: 8,
+  },
+  loadingTextMini: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  emptyExistentesContainer: {
+    paddingVertical: Spacing.four,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyExistentesTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  emptyExistentesText: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+    paddingHorizontal: Spacing.three,
+  },
+  switchPestanaButton: {
+    marginTop: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  switchPestanaButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  atletasExistentesScroll: {
+    maxHeight: 280,
+    marginVertical: Spacing.two,
+  },
+  atletaExistenteItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+    gap: 8,
+  },
+  atletaExistenteNombre: {
+    fontSize: 15,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  atletaTagsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  posicionBadgeMini: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  posicionTextMini: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  equipoActualLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  asignarBoton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  asignarBotonTexto: {
+    fontSize: 12,
     fontWeight: "700",
   },
 });

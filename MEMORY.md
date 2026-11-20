@@ -6,7 +6,7 @@ Si este archivo contradice el código o la base, la verdad es el código y la ba
 
 ## Estado
 
-Ultima revision: 2026/11/19
+Ultima revision: 2026/11/20
 Fecha limite de entrega: 2026/11/23
 
 - Tablas de la base de datos (Terminado)
@@ -20,6 +20,8 @@ Fecha limite de entrega: 2026/11/23
 - DEFAULT auth.uid() en id_entrenador: así ningún INSERT lo manda a mano. Razón: RLS ya valida igual.
 - `ejercicios` como catálogo híbrido: Los entrenadores pueden elegir entre una lista de ejercicios pero también pueden crear ejercicios personalizados.
 - Rutas protegidas y Splash: `_layout.tsx` raíz unificado. Mientras `sesion === undefined` solo se muestra el splash nativo. Si `getSession()` inicial falla por red o almacenamiento, se degrada a `null` (login) por simplicidad para no congelar el splash ni requerir vistas intermedias.
+- Reasignación y Gestión Cruzada de Atletas entre Equipos: Para eliminar un equipo con jugadores sin violar la integridad referencial ni perder el historial de evaluaciones físicas y bienestar, se implementó el modal y flujo de reasignación asistida con `eliminarEquipoConReasignacion`. Se agregó edición de nombre y categoría de equipos (en lista y cabecera de detalle), y en el modal de alta de plantilla se habilitó la pestaña "Atletas existentes" para buscar y transferir jugadores previamente creados en otros equipos sin tener que volver a capturar sus métricas físicas desde cero.
+- Funcionalidad de eliminación: Se añadió validación pre-eliminación en `rutinas.services.ts` y `equipos.services.ts` para verificar dependencias antes de intentar el delete. Para rutinas: verifica que no haya ejercicios asociados en `rutina_ejercicios`. Para equipos: verifica que no haya jugadores asociados. Si hay dependencias, se muestra un mensaje específico al usuario en lugar del error genérico de RLS. Nota: Si el bloqueo es por políticas RLS de Supabase (no por dependencias), el usuario necesitará modificar las políticas RLS en el panel de Supabase, ya que el código no puede modificar políticas de seguridad.
 - Tabs nativas: Migrado a la API estable `expo-router/native-tabs`.
 - Pestañas e Iconos del Sistema: Pestañas configuradas con soporte nativo de SF Symbols en iOS (`person.3`, `magnifyingglass`, `dumbbell`) y Material icons en Android (`group`, `search`, `fitness_center`) mediante `NativeTabs.Trigger.Icon`, reemplazando los emojis en los textos de las pestañas.
 - Estados Vacíos de Voleibol con CTA: Estados vacíos rediseñados con contexto deportivo y llamadas a la acción directas para crear equipos, rutinas, jugadores, ejercicios y agendar sesiones.

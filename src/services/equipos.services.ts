@@ -82,9 +82,69 @@ export async function actualizarEquipo(
 }
 
 /**
+ * Obtiene la cantidad de jugadores registrados en un equipo.
+ */
+export async function contarJugadoresDeEquipo(idEquipo: number): Promise<number> {
+  const { error, count } = await supabase
+    .from("jugadores")
+    .select("*", { count: "exact", head: true })
+    .eq("id_equipo", idEquipo);
+
+  if (error) {
+    throw error;
+  }
+
+  return count ?? 0;
+}
+
+/**
+ * Reasigna los jugadores de un equipo a otro y luego elimina el equipo original.
+ */
+export async function eliminarEquipoConReasignacion(
+  idEquipoAEliminar: number,
+  idEquipoDestino: number,
+): Promise<void> {
+  const { error: reassignError } = await supabase
+    .from("jugadores")
+    .update({ id_equipo: idEquipoDestino })
+    .eq("id_equipo", idEquipoAEliminar);
+
+  if (reassignError) {
+    throw reassignError;
+  }
+
+  const { error: deleteError } = await supabase
+    .from("equipos")
+    .delete()
+    .eq("id_equipo", idEquipoAEliminar);
+
+  if (deleteError) {
+    throw deleteError;
+  }
+}
+
+/**
  * Elimina un equipo.
+ * Primero verifica que no haya jugadores asociados a este equipo.
+ * Si hay dependencias, lanza un error indicando que se deben reasignar jugadores primero.
  */
 export async function eliminarEquipo(idEquipo: number): Promise<void> {
+  // Primero verificar si hay jugadores asociados a este equipo
+  const { error: checkError, count: playerCount } = await supabase
+    .from("jugadores")
+    .select("*", { count: "exact", head: true })
+    .eq("id_equipo", idEquipo);
+
+  if (checkError) {
+    throw checkError;
+  }
+
+  if (playerCount && playerCount > 0) {
+    throw new Error(
+      "No se puede eliminar el equipo porque tiene jugadores asociados. Reasigna los jugadores primero.",
+    );
+  }
+
   const { error } = await supabase
     .from("equipos")
     .delete()

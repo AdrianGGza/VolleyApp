@@ -179,11 +179,12 @@ export default function DetalleRutinaScreen() {
             try {
               await eliminarRutina(idRutina);
               router.push("/rutinas");
-            } catch {
-              Alert.alert(
-                "Error",
-                "No se pudo eliminar la rutina. Intenta nuevamente.",
-              );
+            } catch (error: any) {
+              // Show specific error message based on the error
+              const errorMessage =
+                error.message ||
+                "No se pudo eliminar la rutina. Intenta nuevamente.";
+              Alert.alert("Error", errorMessage);
             }
           },
         },

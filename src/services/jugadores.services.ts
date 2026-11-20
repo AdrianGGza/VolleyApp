@@ -15,6 +15,59 @@ export type JugadorConPosicion = Jugador & {
   } | null;
 };
 
+export type JugadorConEquipoYPosicion = JugadorConPosicion & {
+  equipos?: {
+    id_equipo: number;
+    nombre_equipo: string | null;
+  } | null;
+};
+
+/**
+ * Obtiene todos los jugadores de todos los equipos del entrenador logueado.
+ * RLS garantiza que solo se devuelvan los atletas del entrenador vía fk_jugador_equipo.
+ */
+export async function obtenerTodosLosJugadoresDelEntrenador(): Promise<
+  JugadorConEquipoYPosicion[]
+> {
+  const { data, error } = await supabase
+    .from("jugadores")
+    .select("*, posiciones(id_posicion, nombre_posicion), equipos!inner(id_equipo, nombre_equipo)")
+    .order("nombre_jugador", { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  return (data as unknown as JugadorConEquipoYPosicion[]) ?? [];
+}
+
+/**
+ * Reasigna un jugador a otro equipo.
+ */
+export async function reasignarJugador(
+  idJugador: number,
+  nuevoIdEquipo: number,
+): Promise<Jugador> {
+  return actualizarJugador(idJugador, { id_equipo: nuevoIdEquipo });
+}
+
+/**
+ * Reasigna en lote todos los jugadores de un equipo a otro equipo de destino.
+ */
+export async function reasignarJugadoresDeEquipo(
+  idEquipoOrigen: number,
+  idEquipoDestino: number,
+): Promise<void> {
+  const { error } = await supabase
+    .from("jugadores")
+    .update({ id_equipo: idEquipoDestino })
+    .eq("id_equipo", idEquipoOrigen);
+
+  if (error) {
+    throw error;
+  }
+}
+
 /**
  * Obtiene todos los jugadores de un equipo específico con su posición.
  * La política RLS valida que el equipo pertenezca al entrenador logueado.

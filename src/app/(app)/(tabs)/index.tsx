@@ -1,8 +1,11 @@
 import { Colors, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import {
+  actualizarEquipo,
+  contarJugadoresDeEquipo,
   crearEquipo,
   eliminarEquipo,
+  eliminarEquipoConReasignacion,
   obtenerEquipos,
   type Equipo,
 } from "@/services/equipos.services";
@@ -34,12 +37,21 @@ export default function HomeScreen() {
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
 
-  // Estado del modal de creación
+  // Estado del modal de creación / edición de equipo
   const [modalVisible, setModalVisible] = useState(false);
+  const [equipoEnEdicion, setEquipoEnEdicion] = useState<Equipo | null>(null);
   const [nombreEquipo, setNombreEquipo] = useState("");
   const [categoriaEquipo, setCategoriaEquipo] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [errorModal, setErrorModal] = useState<string | null>(null);
+
+  // Estado del modal de reasignación al eliminar equipo
+  const [modalReasignarVisible, setModalReasignarVisible] = useState(false);
+  const [equipoAEliminar, setEquipoAEliminar] = useState<Equipo | null>(null);
+  const [cantidadJugadoresAEliminar, setCantidadJugadoresAEliminar] = useState(0);
+  const [equipoDestinoSeleccionado, setEquipoDestinoSeleccionado] = useState<number | null>(null);
+  const [guardandoReasignacion, setGuardandoReasignacion] = useState(false);
+  const [errorReasignar, setErrorReasignar] = useState<string | null>(null);
 
   const cargarEquipos = useCallback(async () => {
     try {
@@ -65,7 +77,23 @@ export default function HomeScreen() {
     cargarEquipos();
   };
 
-  const handleCrearEquipo = async () => {
+  const abrirModalCrear = () => {
+    setEquipoEnEdicion(null);
+    setNombreEquipo("");
+    setCategoriaEquipo("");
+    setErrorModal(null);
+    setModalVisible(true);
+  };
+
+  const abrirModalEditar = (equipo: Equipo) => {
+    setEquipoEnEdicion(equipo);
+    setNombreEquipo(equipo.nombre_equipo ?? "");
+    setCategoriaEquipo(equipo.categoria_equipo ?? "");
+    setErrorModal(null);
+    setModalVisible(true);
+  };
+
+  const handleGuardarEquipo = async () => {
     setErrorModal(null);
     const nombreLimpio = nombreEquipo.trim();
     const categoriaLimpia = categoriaEquipo.trim();
@@ -77,47 +105,114 @@ export default function HomeScreen() {
 
     setGuardando(true);
     try {
-      const nuevo = await crearEquipo({
-        nombre_equipo: nombreLimpio,
-        categoria_equipo: categoriaLimpia || null,
-      });
+      if (equipoEnEdicion) {
+        const actualizado = await actualizarEquipo(equipoEnEdicion.id_equipo, {
+          nombre_equipo: nombreLimpio,
+          categoria_equipo: categoriaLimpia || null,
+        });
 
-      setEquipos((prev) => [nuevo, ...prev]);
+        setEquipos((prev) =>
+          prev.map((item) =>
+            item.id_equipo === actualizado.id_equipo ? actualizado : item,
+          ),
+        );
+      } else {
+        const nuevo = await crearEquipo({
+          nombre_equipo: nombreLimpio,
+          categoria_equipo: categoriaLimpia || null,
+        });
+
+        setEquipos((prev) => [nuevo, ...prev]);
+      }
+
       setNombreEquipo("");
       setCategoriaEquipo("");
       setModalVisible(false);
+      setEquipoEnEdicion(null);
     } catch {
-      setErrorModal("No se pudo crear el equipo. Intenta nuevamente.");
+      setErrorModal(
+        equipoEnEdicion
+          ? "No se pudo actualizar el equipo. Intenta nuevamente."
+          : "No se pudo crear el equipo. Intenta nuevamente.",
+      );
     } finally {
       setGuardando(false);
     }
   };
 
-  const confirmarEliminar = (equipo: Equipo) => {
-    Alert.alert(
-      "Eliminar equipo",
-      `¿Estás seguro de que deseas eliminar a "${equipo.nombre_equipo}"? Esta acción no se puede deshacer.`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await eliminarEquipo(equipo.id_equipo);
-              setEquipos((prev) =>
-                prev.filter((item) => item.id_equipo !== equipo.id_equipo),
-              );
-            } catch {
-              Alert.alert(
-                "Error",
-                "No se pudo eliminar el equipo. Intenta nuevamente.",
-              );
-            }
-          },
-        },
-      ],
-    );
+  const confirmarEliminar = async (equipo: Equipo) => {
+    try {
+      const cantidad = await contarJugadoresDeEquipo(equipo.id_equipo);
+      if (cantidad === 0) {
+        Alert.alert(
+          "Eliminar equipo",
+          `¿Estás seguro de que deseas eliminar a "${equipo.nombre_equipo}"? Esta acción no se puede deshacer.`,
+          [
+            { text: "Cancelar", style: "cancel" },
+            {
+              text: "Eliminar",
+              style: "destructive",
+              onPress: async () => {
+                try {
+                  await eliminarEquipo(equipo.id_equipo);
+                  setEquipos((prev) =>
+                    prev.filter((item) => item.id_equipo !== equipo.id_equipo),
+                  );
+                } catch (error: any) {
+                  Alert.alert(
+                    "Error",
+                    error.message || "No se pudo eliminar el equipo. Intenta nuevamente.",
+                  );
+                }
+              },
+            },
+          ],
+        );
+      } else {
+        // El equipo tiene jugadores registrados
+        const otrosEquipos = equipos.filter((e) => e.id_equipo !== equipo.id_equipo);
+        if (otrosEquipos.length === 0) {
+          Alert.alert(
+            "Reasignación requerida",
+            `El equipo "${equipo.nombre_equipo}" tiene ${cantidad} ${
+              cantidad === 1 ? "atleta registrado" : "atletas registrados"
+            } y no tienes otro equipo al cual transferirlos.\n\nPara no perder sus evaluaciones y datos de rendimiento, crea primero un nuevo equipo o elimina a los atletas de su plantilla individualmente.`,
+          );
+        } else {
+          setEquipoAEliminar(equipo);
+          setCantidadJugadoresAEliminar(cantidad);
+          setEquipoDestinoSeleccionado(otrosEquipos[0].id_equipo);
+          setErrorReasignar(null);
+          setModalReasignarVisible(true);
+        }
+      }
+    } catch {
+      Alert.alert("Error", "No se pudo verificar la plantilla del equipo.");
+    }
+  };
+
+  const handleEjecutarReasignacionYEliminar = async () => {
+    if (!equipoAEliminar || !equipoDestinoSeleccionado) return;
+
+    setGuardandoReasignacion(true);
+    setErrorReasignar(null);
+    try {
+      await eliminarEquipoConReasignacion(
+        equipoAEliminar.id_equipo,
+        equipoDestinoSeleccionado,
+      );
+      setEquipos((prev) =>
+        prev.filter((item) => item.id_equipo !== equipoAEliminar.id_equipo),
+      );
+      setModalReasignarVisible(false);
+      setEquipoAEliminar(null);
+    } catch {
+      setErrorReasignar(
+        "No se pudo reasignar a los atletas ni eliminar el equipo. Intenta nuevamente.",
+      );
+    } finally {
+      setGuardandoReasignacion(false);
+    }
   };
 
   return (
@@ -151,7 +246,7 @@ export default function HomeScreen() {
           </View>
 
           <Pressable
-            onPress={() => setModalVisible(true)}
+            onPress={abrirModalCrear}
             style={({ pressed }) => [
               styles.primaryButton,
               {
@@ -217,7 +312,7 @@ export default function HomeScreen() {
               definir sus posiciones y planificar los entrenamientos en cancha.
             </Text>
             <Pressable
-              onPress={() => setModalVisible(true)}
+              onPress={abrirModalCrear}
               style={({ pressed }) => [
                 styles.emptyActionButton,
                 {
@@ -290,28 +385,53 @@ export default function HomeScreen() {
                     </View>
                   </View>
 
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      confirmarEliminar(equipo);
-                    }}
-                    style={({ pressed }) => [
-                      styles.deleteButton,
-                      { opacity: pressed ? 0.5 : 1 },
-                    ]}
-                    hitSlop={8}
-                    accessibilityLabel="Eliminar equipo"
-                  >
-                    <SymbolView
-                      name={{
-                        ios: "trash",
-                        android: "delete",
-                        web: "delete",
+                  <View style={styles.cardActionsRow}>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        abrirModalEditar(equipo);
                       }}
-                      size={18}
-                      tintColor={theme.error}
-                    />
-                  </Pressable>
+                      style={({ pressed }) => [
+                        styles.actionIconButton,
+                        { opacity: pressed ? 0.5 : 1 },
+                      ]}
+                      hitSlop={8}
+                      accessibilityLabel="Editar equipo"
+                    >
+                      <SymbolView
+                        name={{
+                          ios: "pencil",
+                          android: "edit",
+                          web: "edit",
+                        }}
+                        size={17}
+                        tintColor={theme.textSecondary}
+                      />
+                    </Pressable>
+
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        confirmarEliminar(equipo);
+                      }}
+                      style={({ pressed }) => [
+                        styles.actionIconButton,
+                        { opacity: pressed ? 0.5 : 1 },
+                      ]}
+                      hitSlop={8}
+                      accessibilityLabel="Eliminar equipo"
+                    >
+                      <SymbolView
+                        name={{
+                          ios: "trash",
+                          android: "delete",
+                          web: "delete",
+                        }}
+                        size={17}
+                        tintColor={theme.error}
+                      />
+                    </Pressable>
+                  </View>
                 </View>
 
                 {/* Pie de tarjeta con acceso a plantilla */}
@@ -390,10 +510,10 @@ export default function HomeScreen() {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={[styles.modalPretitle, { color: theme.primary }]}>
-                  NUEVO REGISTRO
+                  {equipoEnEdicion ? "ACTUALIZAR DATOS" : "NUEVO REGISTRO"}
                 </Text>
                 <Text style={[styles.modalTitle, { color: theme.text }]}>
-                  Crear equipo
+                  {equipoEnEdicion ? "Editar equipo" : "Crear equipo"}
                 </Text>
               </View>
               <Pressable
@@ -484,7 +604,7 @@ export default function HomeScreen() {
               </Pressable>
 
               <Pressable
-                onPress={handleCrearEquipo}
+                onPress={handleGuardarEquipo}
                 disabled={guardando}
                 style={[
                   styles.confirmButton,
@@ -503,7 +623,169 @@ export default function HomeScreen() {
                       { color: theme.primaryText },
                     ]}
                   >
-                    Guardar equipo
+                    {equipoEnEdicion ? "Guardar cambios" : "Guardar equipo"}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Modal de Reasignación de Jugadores al Eliminar Equipo */}
+      <Modal
+        visible={modalReasignarVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!guardandoReasignacion) setModalReasignarVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <Pressable
+            style={styles.modalDismissArea}
+            onPress={() => {
+              if (!guardandoReasignacion) setModalReasignarVisible(false);
+            }}
+          />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={[styles.modalPretitle, { color: theme.error }]}>
+                  REASIGNACIÓN DE ATLETAS
+                </Text>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>
+                  Eliminar equipo
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setModalReasignarVisible(false)}
+                disabled={guardandoReasignacion}
+                hitSlop={8}
+              >
+                <SymbolView
+                  name={{
+                    ios: "xmark.circle.fill",
+                    android: "close",
+                    web: "close",
+                  }}
+                  size={24}
+                  tintColor={theme.textSecondary}
+                />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.modalHelpText, { color: theme.textSecondary }]}>
+              "{equipoAEliminar?.nombre_equipo}" tiene{" "}
+              <Text style={{ color: theme.text, fontWeight: "700" }}>
+                {cantidadJugadoresAEliminar}{" "}
+                {cantidadJugadoresAEliminar === 1 ? "atleta registrado" : "atletas registrados"}
+              </Text>
+              . Para no perder sus evaluaciones y datos de rendimiento,
+              selecciona el equipo al que deseas transferirlos antes de eliminarlo:
+            </Text>
+
+            {errorReasignar ? (
+              <View
+                style={[
+                  styles.modalErrorContainer,
+                  { backgroundColor: "rgba(255, 59, 48, 0.1)" },
+                ]}
+              >
+                <Text style={[styles.modalErrorText, { color: theme.error }]}>
+                  {errorReasignar}
+                </Text>
+              </View>
+            ) : null}
+
+            <ScrollView style={styles.equiposDestinoScroll} showsVerticalScrollIndicator={false}>
+              {equipos
+                .filter((e) => e.id_equipo !== equipoAEliminar?.id_equipo)
+                .map((eq) => {
+                  const seleccionado = equipoDestinoSeleccionado === eq.id_equipo;
+                  return (
+                    <Pressable
+                      key={eq.id_equipo}
+                      onPress={() => setEquipoDestinoSeleccionado(eq.id_equipo)}
+                      style={[
+                        styles.equipoDestinoItem,
+                        {
+                          backgroundColor: seleccionado
+                            ? "rgba(255, 184, 0, 0.12)"
+                            : theme.backgroundElement,
+                          borderColor: seleccionado ? theme.primary : theme.border,
+                        },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.equipoDestinoNombre, { color: theme.text }]}>
+                          {eq.nombre_equipo}
+                        </Text>
+                        {eq.categoria_equipo ? (
+                          <Text
+                            style={[
+                              styles.equipoDestinoCategoria,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            {eq.categoria_equipo}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {seleccionado && (
+                        <SymbolView
+                          name={{
+                            ios: "checkmark.circle.fill",
+                            android: "check_circle",
+                            web: "check_circle",
+                          }}
+                          size={22}
+                          tintColor={theme.primary}
+                        />
+                      )}
+                    </Pressable>
+                  );
+                })}
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setModalReasignarVisible(false)}
+                disabled={guardandoReasignacion}
+                style={[styles.cancelButton, { borderColor: theme.border }]}
+              >
+                <Text style={[styles.cancelButtonText, { color: theme.text }]}>
+                  Cancelar
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleEjecutarReasignacionYEliminar}
+                disabled={guardandoReasignacion || !equipoDestinoSeleccionado}
+                style={[
+                  styles.confirmButton,
+                  {
+                    backgroundColor: theme.error,
+                    opacity: guardandoReasignacion || !equipoDestinoSeleccionado ? 0.6 : 1,
+                  },
+                ]}
+              >
+                {guardandoReasignacion ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={[styles.confirmButtonText, { color: "#FFFFFF" }]}>
+                    Transferir y eliminar
                   </Text>
                 )}
               </Pressable>
@@ -659,6 +941,14 @@ const styles = StyleSheet.create({
   deleteButton: {
     padding: 8,
   },
+  cardActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  actionIconButton: {
+    padding: 8,
+  },
   teamCardFooter: {
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
@@ -765,5 +1055,31 @@ const styles = StyleSheet.create({
   confirmButtonText: {
     fontSize: 15,
     fontWeight: "700",
+  },
+  modalHelpText: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: Spacing.three,
+  },
+  equiposDestinoScroll: {
+    maxHeight: 220,
+    marginVertical: Spacing.two,
+  },
+  equipoDestinoItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.three,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  equipoDestinoNombre: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  equipoDestinoCategoria: {
+    fontSize: 12,
+    marginTop: 2,
   },
 });

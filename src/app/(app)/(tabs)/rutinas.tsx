@@ -112,11 +112,12 @@ export default function RutinasScreen() {
               setRutinas((prev) =>
                 prev.filter((item) => item.id_rutina !== rutina.id_rutina),
               );
-            } catch {
-              Alert.alert(
-                "Error",
-                "No se pudo eliminar la rutina. Intenta nuevamente.",
-              );
+            } catch (error: any) {
+              // Show specific error message based on the error
+              const errorMessage =
+                error.message ||
+                "No se pudo eliminar la rutina. Intenta nuevamente.";
+              Alert.alert("Error", errorMessage);
             }
           },
         },

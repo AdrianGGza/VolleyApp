@@ -85,8 +85,27 @@ export async function actualizarRutina(
 
 /**
  * Elimina una rutina.
+ * Primero verifica que no haya ejercicios asociados en la tabla rutina_ejercicios.
+ * Si hay dependencias, lanza un error indicando que se deben quitar primero.
  */
 export async function eliminarRutina(idRutina: number): Promise<void> {
+  // Primero verificar si hay ejercicios asociados a esta rutina
+  const { error: checkError, data: dependentRecords } = await supabase
+    .from("rutina_ejercicios")
+    .select("id_rutina")
+    .eq("id_rutina", idRutina)
+    .limit(1);
+
+  if (checkError) {
+    throw checkError;
+  }
+
+  if (dependentRecords && dependentRecords.length > 0) {
+    throw new Error(
+      "No se puede eliminar la rutina porque tiene ejercicios asociados. Quita los ejercicios de la rutina primero.",
+    );
+  }
+
   const { error } = await supabase
     .from("rutinas")
     .delete()
