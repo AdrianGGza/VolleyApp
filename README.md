@@ -1,105 +1,106 @@
 # VolleyApp
 
-App móvil para que un entrenador de voleibol gestione a sus equipos, jugadores, rutinas y sesiones de entrenamiento desde el celular.
+Aplicación móvil para que un entrenador de voleibol administre sus equipos, jugadores, rutinas y sesiones de entrenamiento desde el teléfono.
 
-Proyecto individual de la materia de aplicaciones móviles (Ingeniería en Tecnologías de Software, UANL FIME).
+Proyecto individual de la materia de Aplicaciones Móviles (Ingeniería en Tecnologías de Software, FIME - UANL).
 
-## ¿Qué problema resuelve?
+## ¿Qué problema atiende?
 
-Llevar el control de un equipo (jugadores, rutinas, sesiones y datos de entrenamiento) suele terminar en hojas de cálculo y mensajes sueltos. VolleyApp centraliza esa información en un solo lugar, de uso exclusivo del entrenador: cada entrenador solo ve y modifica sus propios datos.
+El seguimiento diario de un equipo (listas de jugadores, rutinas, calendario de prácticas y registros físicos) suele quedar repartido entre hojas de cálculo, notas y mensajes. VolleyApp concentra esa información en una sola aplicación organizada por entrenador: cada usuario autenticado solo consulta y modifica sus propios registros.
 
-## Funcionalidades
+## Funcionalidades implementadas
 
-- **Equipos:** alta, edición y baja de equipos con su categoría.
-- **Jugadores:** registro de plantilla por equipo con nombre, edad, estatura, peso y posición de voleibol.
-- **Rutinas:** creación de rutinas de entrenamiento, asignación de ejercicios (globales o personales), series y repeticiones.
-- **Biblioteca de ejercicios:** búsqueda de ejercicios desde exerciseapi.dev con filtros por categoría y músculo, para agregar a una rutina.
-- **Calendario:** vista mensual de sesiones de entrenamiento, creación de sesiones por equipo y fecha, detalle por día con sesiones y rutinas asignadas por jugador.
-- **Captura de datos de sesión:** formulario por jugador con RPE (1-10), saltos, bienestar (sueño, fatiga, molestias, informativo) y pruebas físicas (agilidad, core, salto, navette).
+- **Autenticación:** inicio de sesión con correo y contraseña mediante Supabase Auth, con persistencia de sesión en `AsyncStorage` y rutas protegidas en Expo Router.
+- **Equipos:** listado, creación, edición y eliminación de equipos. Si un equipo tiene jugadores asignados, permite reasignarlos a otro equipo antes de eliminarlo.
+- **Jugadores:** registro, edición, reasignación entre equipos y eliminación de jugadores con nombre, edad, estatura, peso y posición de voleibol.
+- **Rutinas:** creación, edición y eliminación de rutinas, así como gestión de los ejercicios incluidos (series, repeticiones y orden).
+- **Ejercicios y catálogo externo:** uso de ejercicios propios o globales almacenados en Supabase, más búsqueda y consulta de detalle desde la API de `exerciseapi.dev` (con caché local de 24 horas en `AsyncStorage` y filtros por categoría y músculo).
+- **Calendario de sesiones:** vista mensual para crear sesiones por equipo y fecha (con duración opcional) y revisar las sesiones y rutinas asignadas en un día.
+- **Captura de datos por sesión:** registro por jugador de RPE (1–10), saltos, bienestar (sueño, fatiga/estrés y molestias musculares) y pruebas físicas (agilidad, core, salto y navette).
 
-## Tecnologías
+> **Nota sobre el estado actual:** la pestaña **Explorar** conserva contenido base de la plantilla de Expo junto con el botón de **Cerrar sesión**. El esquema de base de datos también contempla tablas como `partidos`, `estadisticas_partido`, `asistencias` y `rutinas_posicion` que aún no tienen pantallas implementadas en la app.
 
-- **App:** React Native, Expo SDK 57, Expo Router (navegación por archivos), TypeScript.
-- **Backend:** Supabase (PostgreSQL, Auth y Row Level Security).
-- **API externa:** exerciseapi.dev (biblioteca de ejercicios).
-- **Desarrollo asistido por IA:** el repo incluye `AGENTS.md` con las reglas de trabajo.
+## Stack tecnológico
 
-## Base de datos
+- **Cliente móvil:** React Native `0.88.1`, Expo `~58.0.0`, Expo Router `~58.0.28`, React `19.3.0`, TypeScript `~6.0.3`.
+- **Backend y base de datos:** Supabase (`@supabase/supabase-js` con PostgreSQL, Auth y Row Level Security).
+- **API externa:** `exerciseapi.dev` para consulta de catálogo de ejercicios.
 
-Modelo relacional en PostgreSQL con nombres en `snake_case`. Las tablas raíz (`entrenadores`, `equipos`, `rutinas`, `jugadores`) se relacionan con el entrenador mediante `id_entrenador`. Las tablas hijas heredan la propiedad por clave foránea.
+## Estructura del proyecto
 
-Tablas principales:
+```text
+src/
+├── app/
+│   ├── (auth)/              # Pantalla de inicio de sesión
+│   └── (app)/
+│       ├── (tabs)/          # Pestañas principales: Equipos, Explorar y Rutinas
+│       ├── equipo/[id].tsx  # Detalle del equipo y gestión de jugadores
+│       ├── rutina/[id].tsx  # Detalle de rutina y ejercicios asignados
+│       ├── ejercicios.tsx   # Búsqueda en catálogo externo de ejercicios
+│       ├── ejercicio/[id].tsx
+│       ├── calendario.tsx   # Calendario mensual y creación de sesiones
+│       └── captura/[idSesion].tsx # Captura de métricas por jugador en una sesión
+├── components/              # Componentes reutilizables (tabs, tarjetas, skeletons, tema)
+├── constants/               # Colores y espaciados del tema
+├── hooks/                   # Hooks de esquema de color y tema
+├── services/                # Cliente de Supabase y servicios por entidad
+└── types/                   # Tipos generados desde Supabase y tipos de exerciseapi.dev
+```
 
-| Tabla | Descripción |
-|-------|-------------|
-| `entrenadores` | Usuario autenticado (dueño de los datos) |
-| `equipos` | Equipos del entrenador (`id_entrenador`) |
-| `jugadores` | Jugadores de un equipo (`id_equipo`) |
-| `posiciones` | Posiciones de voleibol (solo lectura) |
+## Base de datos y seguridad
+
+La base de datos está en PostgreSQL con nombres en `snake_case` y tipos generados en `src/types/database.types.ts`.
+
+Tablas principales utilizadas por los servicios de la app:
+
+| Tabla | Uso |
+|-------|-----|
+| `entrenadores` | Perfil del entrenador autenticado |
+| `equipos` | Equipos ligados al entrenador (`id_entrenador`) |
+| `jugadores` | Plantilla de jugadores asociada a `equipos` |
+| `posiciones` | Catálogo de posiciones de voleibol (solo lectura) |
 | `rutinas` | Rutinas del entrenador (`id_entrenador`) |
-| `ejercicios` | Catálogo de ejercicios (globales o del entrenador) |
-| `rutina_ejercicios` | Ejercicios asignados a una rutina (series, repeticiones, orden) |
-| `sesiones_entrenamiento` | Sesiones creadas por día y equipo |
-| `asignaciones_rutina` | Rutina asignada a un jugador en una fecha |
-| `registro_jugador_sesion` | RPE y saltos de un jugador en una sesión |
-| `pruebas_fisicas` | Agilidad, core, salto y navette de un jugador |
+| `ejercicios` | Ejercicios globales (`id_entrenador` NULL, solo lectura) y propios |
+| `rutina_ejercicios` | Ejercicios asignados a cada rutina (series, repeticiones, orden) |
+| `sesiones_entrenamiento` | Sesiones programadas por equipo y fecha |
+| `asignaciones_rutina` | Rutinas asignadas a jugadores por fecha |
+| `registro_jugador_sesion` | RPE y saltos registrados por jugador y sesión |
+| `bienestar` | Registros de sueño, estrés/fatiga y DOMS por jugador |
+| `pruebas_fisicas` | Mediciones de agilidad, core, salto y navette por jugador |
 
-Los tipos de TypeScript se generan a partir del esquema real (`src/types/database.types.ts`).
-
-## Seguridad
-
-Cada tabla raíz tiene una columna `id_entrenador` ligada al usuario de Supabase Auth. Con **Row Level Security (RLS)** activo, cada entrenador solo accede a sus propios registros. El aislamiento se probó con dos entrenadores de prueba.
-
-**Regla importante:** en los `INSERT` de `equipos`, `rutinas` y `ejercicios`, no se envía `id_entrenador`; la base lo asigna automáticamente con `auth.uid()`.
+El acceso a los datos se controla mediante **Row Level Security (RLS)** en Supabase: las tablas raíz (`equipos`, `rutinas` y `ejercicios` propios) se asocian al usuario autenticado mediante `auth.uid()` asignado en la base de datos, y las tablas hijas heredan el control por clave foránea.
 
 ## Variables de entorno
 
-Se requiere un archivo `.env` (no se sube al repo) con las credenciales públicas de Supabase:
+Crea un archivo `.env.local` en la raíz del proyecto (ignorado por Git) con las siguientes variables públicas de Expo:
 
 ```env
 EXPO_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=tu_clave_anon_publica
+EXPO_PUBLIC_SUPABASE_KEY=tu_clave_publica_anon
+EXPO_PUBLIC_EXERCISE_API_KEY=tu_api_key_de_exerciseapi
 ```
 
-Solo se usan variables con prefijo `EXPO_PUBLIC_`. Nunca se hardcodea la clave `service_role`.
+Solo se utilizan variables con prefijo `EXPO_PUBLIC_`. Nunca incluyas claves `service_role` en el repositorio ni en el código cliente.
 
-## Cómo correrlo
+## Ejecución local
+
+Requisitos previos: Node.js, npm y Expo Go (o un emulador Android/iOS).
 
 ```bash
+# Instalar dependencias
 npm install
+
+# Iniciar el servidor de desarrollo de Expo
 npx expo start
 ```
 
-Comandos útiles:
+Comandos adicionales:
 
 ```bash
-npx tsc --noEmit          # Verifica tipos de TypeScript
-npx expo start            # Inicia el servidor de Expo
+npx tsc --noEmit   # Verificación de tipos con TypeScript
+npm run lint       # Linter de Expo
 ```
-
-## Guía de uso para el entrenador
-
-### 1. Crear un equipo
-Desde la pestaña **Equipos**, toca "Crear primer equipo" o el botón "+ Nuevo". Ingresa el nombre y la categoría (opcional).
-
-### 2. Registrar jugadores
-Entra al detalle de un equipo y toca "Añadir primer jugador" o "+ Añadir". Completa nombre, posición, edad, estatura y peso.
-
-### 3. Crear una rutina
-Desde la pestaña **Rutinas**, toca "Crear primera rutina" o "+ Nueva". Ingresa nombre, descripción y categoría. Luego entra a la rutina y usa "Agregar ejercicio" para buscar en la biblioteca o crear uno personalizado, definiendo series, repeticiones y orden.
-
-### 4. Crear una sesión de entrenamiento
-Desde la pestaña **Rutinas**, toca "Calendario". Luego toca "+ Nueva sesión", selecciona el equipo, la fecha y la duración (opcional).
-
-### 5. Capturar datos de la sesión
-En el calendario, selecciona un día con sesiones y toca "Capturar datos" en la sesión deseada. Para cada jugador ingresa:
-- **RPE:** esfuerzo percibido de 1 a 10.
-- **Saltos:** cantidad de saltos (número positivo).
-- **Pruebas físicas:** agilidad, core, salto y navette (números positivos).
-- **Bienestar:** sueño, fatiga y molestias se muestran como referencia (no se guardan en la base de datos).
-
-Toca "OK" al finalizar. Los datos se guardan y vuelves al calendario automáticamente.
 
 ## Autor
 
-Adrián Galván: [GitHub](https://github.com/AdrianGGza) · [LinkedIn](https://linkedin.com/in/adrian-galvan-5411b7432)
+Adrián Galván — [GitHub](https://github.com/AdrianGGza) · [LinkedIn](https://linkedin.com/in/adrian-galvan-5411b7432)
